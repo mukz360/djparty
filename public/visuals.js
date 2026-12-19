@@ -1,59 +1,77 @@
 /* Music-reactive visuals for the TV screen (WebGL, plain ES5 for smart TV browsers).
+   Looks: monochrome film footage (your own clips, graded black and white with grain),
+   flowing contour lines, or a slowly morphing fractal. One restrained tint, no rainbow.
    Beat clock: Rekordbox beats via the server when rkbx_link runs, else audio onsets from the
-   DJ console, else free-running at the playing track's BPM. Sound levels (bass/mid/high) come
-   from the DJ console's audio input when it is shared.
-   Photosensitivity: no strobes or hard flashes; the beat is a smooth swell, capped by intensity. */
+   DJ console, else free-running at the playing track's BPM.
+   Photosensitivity: no strobes or hard flashes; the beat is a gentle exposure swell, capped by intensity. */
 var Visuals = (function () {
   var FRAG = [
     'precision mediump float;',
-    'uniform vec2 uRes; uniform float uT, uKick, uBass, uMid, uHigh, uHue, uStyle, uAmt, uSeg;',
-    'vec3 pal(float t){ return 0.5+0.5*cos(6.28318*(t+vec3(0.0,0.33,0.67)+uHue)); }',
+    'uniform vec2 uRes, uAR;',
+    'uniform float uT, uKick, uBass, uMid, uHigh, uStyle, uAmt, uMix, uHas, uRot;',
+    'uniform vec3 uTint;',
+    'uniform sampler2D uA, uB;',
     'float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }',
     'float noise(vec2 p){ vec2 i=floor(p); vec2 f=fract(p); vec2 u=f*f*(3.0-2.0*f);',
     '  return mix(mix(hash(i),hash(i+vec2(1.0,0.0)),u.x),mix(hash(i+vec2(0.0,1.0)),hash(i+vec2(1.0,1.0)),u.x),u.y); }',
     'float fbm(vec2 p){ float v=0.0; float a=0.5; for(int i=0;i<5;i++){ v+=a*noise(p); p=p*2.02+vec2(1.7,9.2); a*=0.5; } return v; }',
+    'float luma(vec3 c){ return dot(c,vec3(0.299,0.587,0.114)); }',
+    // cover-fit a video (aspect ar = w/h) to the screen, like CSS object-fit: cover
+    'vec2 cover(vec2 st, float ar){ float s=uRes.x/uRes.y; vec2 p=st-0.5; if(ar>s) p.x*=s/ar; else p.y*=ar/s; return p+0.5; }',
     'void main(){',
+    '  vec2 st=gl_FragCoord.xy/uRes;',
     '  vec2 uv=(gl_FragCoord.xy-0.5*uRes)/uRes.y;',
-    '  uv*=1.0-0.12*uKick*uAmt;',
-    '  float r=length(uv); float a=atan(uv.y,uv.x);',
-    '  vec3 col;',
+    '  float v=0.0;',
     '  if(uStyle<0.5){',
-    '    float seg=6.2831853/uSeg; a=mod(a+uT*0.03,seg); a=abs(a-seg*0.5);',
-    '    vec2 p=vec2(cos(a),sin(a))*r*2.6;',
-    '    vec2 q=vec2(fbm(p+uT*0.15),fbm(p-uT*0.12+3.1));',
-    '    float f=fbm(p+2.5*q*(0.6+uBass*uAmt)+uT*0.1);',
-    '    col=pal(f*1.4+r*0.6-uT*0.05)*(0.55+0.9*f);',
+    // Contour: a slowly drifting landscape drawn as survey lines, every fifth line heavier
+    '    vec2 p=uv*1.5+vec2(uT*0.025,uT*0.04);',
+    '    vec2 w=vec2(fbm(p*0.7+uT*0.02),fbm(p*0.7+vec2(4.1,1.7)-uT*0.017));',
+    '    float h=fbm(p+1.6*w)+uBass*uAmt*0.05;',
+    '    float n=h*22.0;',
+    '    float d=0.5-abs(fract(n)-0.5);',
+    '    float major=step(abs(mod(floor(n+0.5),5.0)),0.5);',
+    '    float line=1.0-smoothstep(0.0,0.06+0.05*major,d);',
+    '    v=line*(0.28+0.62*major)*(0.6+0.6*h)+h*h*0.08;',
     '  } else if(uStyle<1.5){',
-    '    float z=0.35/max(r,0.02)+uT*0.8;',
-    '    float f=fbm(vec2(cos(a)*1.5+z,sin(a)*1.5)+uMid*uAmt);',
-    '    float rings=0.5+0.5*sin(z*6.2831853+f*3.0+a*uSeg);',
-    '    col=pal(z*0.08+f*0.6)*(0.35+0.65*rings)*smoothstep(0.0,0.35,r);',
+    // Fractal: a Julia set whose shape drifts very slowly; fine bright edges on black
+    '    float cs=cos(uRot), sn=sin(uRot);',
+    '    vec2 z=mat2(cs,-sn,sn,cs)*uv*(1.3-0.04*uKick*uAmt);',
+    '    vec2 c=vec2(-0.745+0.035*sin(uT*0.031),0.113+0.03*cos(uT*0.023));',
+    '    float m=0.0; float r2=0.0;',
+    '    for(int i=0;i<72;i++){ z=vec2(z.x*z.x-z.y*z.y,2.0*z.x*z.y)+c; r2=dot(z,z); if(r2>64.0) break; m+=1.0; }',
+    '    if(m<71.5){ float sm=m-log2(max(1.0,log2(r2)))+4.0; v=pow(clamp(sm/72.0,0.0,1.0),1.6)*1.25; }',
     '  } else {',
-    '    vec2 p=uv*2.0;',
-    '    vec2 q=vec2(fbm(p+vec2(0.0,uT*0.2)),fbm(p+vec2(5.2,1.3)-uT*0.15));',
-    '    vec2 w=vec2(fbm(p+3.0*q*(0.7+uBass*uAmt)+vec2(1.7,9.2)+uT*0.12),fbm(p+3.0*q+vec2(8.3,2.8)));',
-    '    float f=fbm(p+3.0*w);',
-    '    col=pal(f*1.2+length(q)*0.5+uT*0.03)*(0.4+f*1.1);',
+    // Footage: two clips cross-faded, graded to black and white with lifted contrast
+    '    float a=luma(texture2D(uA,cover(st,uAR.x)).rgb);',
+    '    float b=luma(texture2D(uB,cover(st,uAR.y)).rgb);',
+    '    v=smoothstep(0.05,0.95,mix(a,b,uMix))*uHas;',
     '  }',
-    '  col+=uHigh*uAmt*0.15*pal(r+uT);',
-    '  col*=1.0+0.25*uKick*uAmt;',
-    '  col*=1.0-0.35*r*r;',
-    '  gl_FragColor=vec4(col,1.0);',
+    '  v*=1.0+0.2*uKick*uAmt;',
+    '  v+=(hash(gl_FragCoord.xy+fract(uT*3.7)*vec2(97.0,53.0))-0.5)*0.075;',
+    '  vec2 q=st-0.5; v*=1.0-0.9*dot(q,q);',
+    '  v=clamp(v,0.0,1.0);',
+    '  gl_FragColor=vec4(mix(uTint*v,vec3(v),v*v*0.6),1.0);',
     '}'
   ].join('\n');
   var VERT = 'attribute vec2 p; void main(){ gl_Position=vec4(p,0.0,1.0); }';
-  var STYLES = { kaleido: 0, tunnel: 1, liquid: 2 };
-  var SEGMENTS = [6, 8, 5, 10, 7];
+  // Older saved styles map onto the new looks
+  var STYLES = { contour: 0, fractal: 1, footage: 2, kaleido: 0, tunnel: 1, liquid: 0 };
+  var TINTS = { mono: [0.9, 0.9, 0.88], warm: [1.0, 0.86, 0.68], cold: [0.66, 0.82, 1.0], red: [1.0, 0.33, 0.4] };
+  var CLIP_BEATS = 32; // change clip every 8 bars (or on a new phrase from Rekordbox)
+  var FADE_SEC = 1.6;
 
   var canvas, gl, prog, U = {};
   var scale = 0.5; // render below native resolution: TV GPUs are slow
   var running = false;
-  var P = { bpm: 120, beatAt: null, source: 'tempo', phrase: '', level: null, visuals: { mode: 'off', style: 'kaleido', intensity: 0.7 } };
+  var P = { bpm: 120, beatAt: null, source: 'tempo', phrase: '', level: null, visuals: { mode: 'off', style: 'contour', tint: 'mono', intensity: 0.6, clipsRev: 0 } };
   var offset = null; // server clock minus ours
-  var t = 0, lastFrame = 0, hue = 0, hueTarget = 0, segIdx = 0, lastBeatNo = -1;
+  var t = 0, lastFrame = 0, rot = 0, lastBeatNo = -1;
   var lv = { bass: 0, mid: 0, high: 0 };
   var fpsFrames = 0, fpsSince = 0;
   var onMode = null;
+
+  // Footage: two video slots that cross-fade
+  var clips = [], clipIdx = -1, clipsRev = -1, slots = [], front = 0, mixPos = 0, mixGoal = 0, switchAsk = false;
 
   function compile(type, src) {
     var s = gl.createShader(type);
@@ -86,10 +104,76 @@ var Visuals = (function () {
     var loc = gl.getAttribLocation(prog, 'p');
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    ['uRes', 'uT', 'uKick', 'uBass', 'uMid', 'uHigh', 'uHue', 'uStyle', 'uAmt', 'uSeg'].forEach(function (n) { U[n] = gl.getUniformLocation(prog, n); });
+    ['uRes', 'uAR', 'uT', 'uKick', 'uBass', 'uMid', 'uHigh', 'uStyle', 'uAmt', 'uMix', 'uHas', 'uRot', 'uTint', 'uA', 'uB'].forEach(function (n) { U[n] = gl.getUniformLocation(prog, n); });
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    for (var i = 0; i < 2; i++) slots.push(makeSlot(i));
+    gl.uniform1i(U.uA, 0);
+    gl.uniform1i(U.uB, 1);
     resize();
     window.addEventListener('resize', resize);
     return true;
+  }
+
+  // ----- footage -----
+  function makeSlot(unit) {
+    var tex = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0]));
+    var v = document.createElement('video');
+    v.muted = true;
+    v.loop = true;
+    v.setAttribute('muted', '');
+    v.setAttribute('playsinline', '');
+    v.preload = 'auto';
+    return { unit: unit, tex: tex, video: v, ready: false, ar: 16 / 9 };
+  }
+
+  function loadClips(rev) {
+    clipsRev = rev;
+    var x = new XMLHttpRequest();
+    x.open('GET', '/api/clips', true);
+    x.onload = function () {
+      try { clips = JSON.parse(x.responseText).clips || []; } catch (e) { clips = []; }
+      if (clips.length && clipIdx < 0) nextClip(true);
+    };
+    x.send();
+  }
+
+  // Load the next clip into the hidden slot, then fade to it once it plays
+  function nextClip(now) {
+    if (!clips.length) return;
+    clipIdx = (clipIdx + 1) % clips.length;
+    var slot = slots[now ? front : 1 - front];
+    var v = slot.video;
+    slot.ready = false;
+    v.oncanplay = function () {
+      v.oncanplay = null;
+      slot.ready = true;
+      slot.ar = v.videoWidth && v.videoHeight ? v.videoWidth / v.videoHeight : 16 / 9;
+      try { v.playbackRate = 0.85; } catch (e) {}
+      var pr = v.play();
+      if (pr && pr.catch) pr.catch(function () {});
+      if (!now) { front = 1 - front; mixGoal = front; }
+    };
+    v.src = clips[clipIdx].url;
+    v.load();
+  }
+
+  function uploadSlot(slot) {
+    var v = slot.video;
+    if (!slot.ready || v.readyState < 2) return;
+    gl.activeTexture(gl.TEXTURE0 + slot.unit);
+    gl.bindTexture(gl.TEXTURE_2D, slot.tex);
+    try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, v); } catch (e) { slot.ready = false; }
+  }
+
+  function stopClips() {
+    for (var i = 0; i < slots.length; i++) if (!slots[i].video.paused) slots[i].video.pause();
   }
 
   function resize() {
@@ -116,36 +200,50 @@ var Visuals = (function () {
     var since = P.beatAt ? now - P.beatAt : now;
     var beatNo = Math.floor(since / period);
     var phase = (since % period) / period;
-    var kick = Math.exp(-phase * 4);
+    var kick = Math.exp(-phase * 5);
 
-    // Sound levels ease towards the latest reading and fade out when the feed stops
     var src = P.level || { bass: 0, mid: 0, high: 0 };
     var k = Math.min(1, dt * 12);
     lv.bass += (src.bass - lv.bass) * k;
     lv.mid += (src.mid - lv.mid) * k;
     lv.high += (src.high - lv.high) * k;
-    if (P.level) kick = Math.max(kick * 0.7, lv.bass * 0.9); // real bass makes the pulse follow the sound
+    if (P.level) kick = Math.max(kick * 0.7, lv.bass * 0.9);
 
-    // Slow colour drift; every 64 beats the kaleidoscope changes shape
+    var style = STYLES[v.style] || 0;
+    var footage = style === 2 && clips.length > 0;
+    if (style === 2 && !clips.length) style = 0; // no clips yet: contour lines instead
     if (beatNo !== lastBeatNo) {
-      if (lastBeatNo >= 0 && beatNo % 64 === 0) segIdx = (segIdx + 1) % SEGMENTS.length;
+      if (footage && lastBeatNo >= 0 && (beatNo % CLIP_BEATS === 0 || switchAsk)) { switchAsk = false; nextClip(false); }
       lastBeatNo = beatNo;
     }
-    hueTarget += dt * 0.004 * (bpm / 120);
-    hue += (hueTarget - hue) * Math.min(1, dt * 1.5);
+    if (!footage) stopClips();
+    else for (var i = 0; i < 2; i++) if (slots[i].ready && slots[i].video.paused) { var pr = slots[i].video.play(); if (pr && pr.catch) pr.catch(function () {}); }
 
-    t += dt * (bpm / 120) * (0.6 + 0.8 * lv.bass * amt) * (0.5 + 0.5 * amt);
+    // Cross-fade between the two clip slots
+    var step = dt / FADE_SEC;
+    mixPos = mixPos < mixGoal ? Math.min(mixGoal, mixPos + step) : Math.max(mixGoal, mixPos - step);
+    if (footage) {
+      if (mixPos < 1) uploadSlot(slots[0]);
+      if (mixPos > 0) uploadSlot(slots[1]);
+    }
+
+    t += dt * (bpm / 120) * (0.5 + 0.4 * lv.bass * amt) * (0.5 + 0.5 * amt);
+    rot += dt * 0.006;
+    var tint = TINTS[v.tint] || TINTS.mono;
 
     gl.uniform2f(U.uRes, canvas.width, canvas.height);
+    gl.uniform2f(U.uAR, slots[0].ar, slots[1].ar);
     gl.uniform1f(U.uT, t);
     gl.uniform1f(U.uKick, kick);
     gl.uniform1f(U.uBass, lv.bass);
     gl.uniform1f(U.uMid, lv.mid);
     gl.uniform1f(U.uHigh, lv.high);
-    gl.uniform1f(U.uHue, hue);
-    gl.uniform1f(U.uStyle, STYLES[v.style] || 0);
+    gl.uniform1f(U.uStyle, style);
     gl.uniform1f(U.uAmt, amt);
-    gl.uniform1f(U.uSeg, SEGMENTS[segIdx]);
+    gl.uniform1f(U.uMix, mixPos);
+    gl.uniform1f(U.uHas, footage && (slots[0].ready || slots[1].ready) ? 1 : 0);
+    gl.uniform1f(U.uRot, rot);
+    gl.uniform3f(U.uTint, tint[0], tint[1], tint[2]);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     // If the TV struggles, drop the resolution once or twice
@@ -171,14 +269,16 @@ var Visuals = (function () {
       running = true;
       lastFrame = 0;
       requestAnimationFrame(frame);
-    } else if (!on) running = false;
+    } else if (!on) { running = false; stopClips(); }
     if (onMode) onMode(on ? mode : 'off');
   }
 
   function update(j) {
     var o = j.now - Date.now();
     offset = offset === null ? o : Math.max(offset - 5, o); // the largest offset seen has the least network delay
-    if (j.phrase && P.phrase && j.phrase !== P.phrase) hueTarget += 0.3; // new phrase, new colours
+    if (j.phrase && P.phrase && j.phrase !== P.phrase) switchAsk = true; // new phrase in the track: next clip on the next beat
+    var rev = (j.visuals && j.visuals.clipsRev) || 0;
+    if (rev !== clipsRev) loadClips(rev);
     P = j;
     apply();
   }

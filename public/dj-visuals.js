@@ -2,7 +2,38 @@
 (function () {
   function $(id) { return document.getElementById(id); }
   if (!$('vizCard')) return;
-  var P = null;
+  var P = null, lastRev = null;
+
+  // ----- film clips -----
+  function showClips(list) {
+    $('vClipCount').textContent = list.length ? '(' + list.length + ')' : '';
+    $('vClips').innerHTML = list.map(function (c) {
+      return '<div class="row" style="padding:4px 0"><div class="grow meta">' + Live.esc(c.name) + ' · ' + c.sizeMb + ' MB</div><button class="small ghost" data-vdel="' + Live.esc(c.name) + '">Remove</button></div>';
+    }).join('') || '<div class="meta">No clips yet. Until you add some, Film clips shows the contour lines.</div>';
+  }
+  function loadClips() {
+    Live.api('GET', '/api/clips', undefined, function (j) { if (j && j.clips) showClips(j.clips); });
+  }
+  function upload(files, i) {
+    if (i >= files.length) { $('vClipMsg').textContent = ''; $('vClipFile').value = ''; return; }
+    var f = files[i];
+    var x = new XMLHttpRequest();
+    x.open('POST', '/api/dj/clips?name=' + encodeURIComponent(f.name), true);
+    x.withCredentials = true;
+    x.upload.onprogress = function (e) {
+      if (e.lengthComputable) $('vClipMsg').textContent = 'Uploading ' + f.name + ' ' + Math.round((100 * e.loaded) / e.total) + '%';
+    };
+    x.onload = function () {
+      var j = {};
+      try { j = JSON.parse(x.responseText); } catch (e) {}
+      if (!j.ok) Live.toast(f.name + ': ' + (j.error || 'upload failed'));
+      else showClips(j.clips);
+      upload(files, i + 1);
+    };
+    x.onerror = function () { Live.toast(f.name + ': upload failed'); upload(files, i + 1); };
+    x.send(f);
+  }
+  $('vClipFile').addEventListener('change', function () { upload(this.files, 0); });
   var SRC = { rekordbox: 'locked to the Rekordbox beat grid (rkbx_link)', audio: 'following the live sound', tempo: 'free-running at the track\'s BPM' };
 
   function post(body, msg) {
@@ -20,6 +51,9 @@
     for (var i = 0; i < b.length; i++) b[i].setAttribute('aria-pressed', b[i].getAttribute('data-vmode') === v.mode ? 'true' : 'false');
     b = document.querySelectorAll('[data-vstyle]');
     for (i = 0; i < b.length; i++) b[i].setAttribute('aria-pressed', b[i].getAttribute('data-vstyle') === v.style ? 'true' : 'false');
+    b = document.querySelectorAll('[data-vtint]');
+    for (i = 0; i < b.length; i++) b[i].setAttribute('aria-pressed', b[i].getAttribute('data-vtint') === (v.tint || 'mono') ? 'true' : 'false');
+    if (v.clipsRev !== lastRev) { lastRev = v.clipsRev; loadClips(); }
     if (document.activeElement !== $('vAmt')) $('vAmt').value = Math.round(v.intensity * 100);
   }
 
@@ -32,8 +66,13 @@
   }
 
   document.addEventListener('click', function (e) {
-    var el = e.target.closest ? e.target.closest('[data-vmode],[data-vstyle]') : null;
+    var el = e.target.closest ? e.target.closest('[data-vmode],[data-vstyle],[data-vtint],[data-vdel]') : null;
     if (!el) return;
+    if (el.hasAttribute('data-vdel')) {
+      Live.api('POST', '/api/dj/clips/delete', { name: el.getAttribute('data-vdel') }, function (j) { if (j.clips) showClips(j.clips); });
+      return;
+    }
+    if (el.hasAttribute('data-vtint')) return post({ visuals: { tint: el.getAttribute('data-vtint') } });
     if (el.hasAttribute('data-vmode')) post({ visuals: { mode: el.getAttribute('data-vmode') } });
     else post({ visuals: { style: el.getAttribute('data-vstyle') } });
   });

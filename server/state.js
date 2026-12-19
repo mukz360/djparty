@@ -33,8 +33,9 @@ export function defaultSettings() {
     getSongBpmKey: '',
     partyName: 'Friday at yours',
     decks: { followDecks: true, oscEnabled: true, oscPort: 4460 },
-    // Music-reactive visuals on the TV: mode off | background | full, style kaleido | tunnel | liquid
-    visuals: { mode: 'off', style: 'kaleido', intensity: 0.7 },
+    // Music-reactive visuals on the TV: mode off | background | full, style contour | fractal | footage,
+    // tint mono | warm | cold | red. Footage plays the video clips in data/clips.
+    visuals: { mode: 'off', style: 'contour', tint: 'mono', intensity: 0.6 },
     // Fair play: new Spotify requests per guest per night, and how long an artist rests after being played
     fairPlay: { requestCap: 3, artistCooldownMin: 30 },
     // Emoji taps from phones float across the TV and feed the energy meter

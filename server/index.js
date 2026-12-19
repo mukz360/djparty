@@ -97,6 +97,42 @@ export function createApp({ dataDir = DATA, port = PORT, demo = false, osc = fal
     return { ok: true, used: n };
   };
 
+  // ---------- video clips for the TV visuals (data/clips) ----------
+  const CLIP_DIR = path.join(dataDir, 'clips');
+  const CLIP_TYPES = { '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime' };
+  let clipsRev = 1;
+  const clipName = (n) => {
+    const base = path.basename(String(n || '')).replace(/[^\w .()-]/g, '_').slice(0, 120);
+    return base && !base.startsWith('.') && CLIP_TYPES[path.extname(base).toLowerCase()] ? base : null;
+  };
+  const listClips = () => {
+    if (!fs.existsSync(CLIP_DIR)) return [];
+    return fs.readdirSync(CLIP_DIR)
+      .filter((f) => clipName(f) === f)
+      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+      .map((f) => ({ name: f, url: `/clips/${encodeURIComponent(f)}`, sizeMb: Math.round(fs.statSync(path.join(CLIP_DIR, f)).size / 1e5) / 10 }));
+  };
+  // Video needs Range requests so browsers can seek and loop
+  const serveClip = (req, res, name) => {
+    const n = clipName(decodeURIComponent(name));
+    const full = n && path.join(CLIP_DIR, n);
+    if (!full || !fs.existsSync(full)) return send(res, 404, { error: 'No such clip' });
+    const size = fs.statSync(full).size;
+    const type = CLIP_TYPES[path.extname(n).toLowerCase()];
+    const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+    if (m) {
+      let start = m[1] === '' ? Math.max(0, size - Number(m[2])) : Number(m[1]);
+      let end = m[1] !== '' && m[2] !== '' ? Math.min(Number(m[2]), size - 1) : size - 1;
+      if (start >= size || start > end) {
+        res.writeHead(416, { 'Content-Range': `bytes */${size}` });
+        return res.end();
+      }
+      res.writeHead(206, { 'Content-Type': type, 'Content-Length': end - start + 1, 'Content-Range': `bytes ${start}-${end}/${size}`, 'Accept-Ranges': 'bytes', 'Cache-Control': 'max-age=3600' });
+      return fs.createReadStream(full, { start, end }).pipe(res);
+    }
+    res.writeHead(200, { 'Content-Type': type, 'Content-Length': size, 'Accept-Ranges': 'bytes', 'Cache-Control': 'max-age=3600' });
+    fs.createReadStream(full).pipe(res);
+  };
   const ART_TYPES = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' };
 
   // ---------- helpers ----------
@@ -244,7 +280,7 @@ export function createApp({ dataDir = DATA, port = PORT, demo = false, osc = fal
     const cur = store.current();
     const fallback = (np && np.playBpm) || (cur && cur.bpm) || store.target();
     const v = store.settings.visuals;
-    return { ...pulse.state(fallback), visuals: { mode: v.mode, style: v.style, intensity: v.intensity } };
+    return { ...pulse.state(fallback), visuals: { mode: v.mode, style: v.style, tint: v.tint, intensity: v.intensity, clipsRev } };
   };
   const pushPulse = () => {
     if (!pulseClients.size) return;
@@ -297,6 +333,7 @@ export function createApp({ dataDir = DATA, port = PORT, demo = false, osc = fal
       send(res, 200, r);
     },
     'GET /dj': (req, res) => serveFile(res, 'dj.html'),
+    'GET /api/clips': (req, res) => send(res, 200, { clips: listClips(), rev: clipsRev }),
     'GET /art': (req, res, url) => {
       const t = store.trackById.get(url.searchParams.get('id') || '');
       const file = t?.artPath;
@@ -465,7 +502,8 @@ export function createApp({ dataDir = DATA, port = PORT, demo = false, osc = fal
       s.enabledGenres = s.enabledGenres.filter((g) => s.genreShortlist.includes(g));
       const v = s.visuals;
       if (!['off', 'background', 'full'].includes(v.mode)) v.mode = 'off';
-      if (!['kaleido', 'tunnel', 'liquid'].includes(v.style)) v.style = 'kaleido';
+      if (!['contour', 'fractal', 'footage'].includes(v.style)) v.style = 'contour';
+      if (!['mono', 'warm', 'cold', 'red'].includes(v.tint)) v.tint = 'mono';
       v.intensity = Math.max(0, Math.min(1, Number(v.intensity) || 0));
       s.fairPlay.requestCap = Math.max(0, Math.min(50, Math.round(Number(s.fairPlay.requestCap) || 0)));
       s.fairPlay.artistCooldownMin = Math.max(0, Math.min(240, Number(s.fairPlay.artistCooldownMin) || 0));
@@ -484,6 +522,43 @@ export function createApp({ dataDir = DATA, port = PORT, demo = false, osc = fal
     'POST /api/dj/next': async (req) => store.lockNext((await json(req)).trackId || null),
     'POST /api/dj/playing': async (req) => store.markPlaying((await json(req)).trackId),
     'POST /api/dj/crossfade': async () => store.crossfade(),
+    'POST /api/dj/clips': async (req, res, url) => {
+      const name = clipName(url.searchParams.get('name'));
+      if (!name) return { ok: false, error: 'Use an .mp4, .m4v, .webm or .mov file' };
+      fs.mkdirSync(CLIP_DIR, { recursive: true });
+      const tmp = path.join(CLIP_DIR, `.upload-${crypto.randomBytes(4).toString('hex')}`);
+      const LIMIT = 600e6;
+      await new Promise((resolve, reject) => {
+        let size = 0;
+        const out = fs.createWriteStream(tmp);
+        req.on('data', (c) => {
+          size += c.length;
+          if (size > LIMIT) {
+            req.destroy();
+            out.destroy();
+            reject(new Error('Clip is over 600 MB'));
+          }
+        });
+        req.pipe(out);
+        out.on('finish', resolve);
+        out.on('error', reject);
+        req.on('error', reject);
+      }).catch((e) => {
+        fs.rmSync(tmp, { force: true });
+        throw e;
+      });
+      fs.renameSync(tmp, path.join(CLIP_DIR, name));
+      clipsRev++;
+      pushPulse();
+      return { ok: true, name, clips: listClips() };
+    },
+    'POST /api/dj/clips/delete': async (req) => {
+      const name = clipName((await json(req)).name);
+      if (name) fs.rmSync(path.join(CLIP_DIR, name), { force: true });
+      clipsRev++;
+      pushPulse();
+      return { ok: true, clips: listClips() };
+    },
     'POST /api/dj/deck': async (req) => {
       const { n, trackId, live, clear } = await json(req);
       if (clear) return store.deckLoad(n, null);
@@ -631,6 +706,7 @@ export function createApp({ dataDir = DATA, port = PORT, demo = false, osc = fal
     const key = `${req.method} ${url.pathname}`;
     try {
       if (url.pathname.startsWith('/static/') && req.method === 'GET') return serveFile(res, url.pathname.slice(8));
+      if (url.pathname.startsWith('/clips/') && req.method === 'GET') return serveClip(req, res, url.pathname.slice(7));
       if (key === 'GET /spotify/callback') {
         try {
           await spotify.callback(url.searchParams.get('code'), url.searchParams.get('state'));

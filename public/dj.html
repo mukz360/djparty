@@ -123,7 +123,14 @@ td select{min-height:36px;width:auto}
         <div style="margin:10px 0 4px" class="meta">On the TV</div>
         <div class="seg"><button data-vmode="off">Off</button><button data-vmode="background">Behind the queue</button><button data-vmode="full">Full screen</button></div>
         <div style="margin:10px 0 4px" class="meta">Style</div>
-        <div class="seg"><button data-vstyle="kaleido">Kaleidoscope</button><button data-vstyle="tunnel">Tunnel</button><button data-vstyle="liquid">Liquid</button></div>
+        <div class="seg"><button data-vstyle="footage">Film clips</button><button data-vstyle="contour">Contour lines</button><button data-vstyle="fractal">Fractal</button></div>
+        <div style="margin:10px 0 4px" class="meta">Colour</div>
+        <div class="seg"><button data-vtint="mono">Black and white</button><button data-vtint="warm">Warm</button><button data-vtint="cold">Cold</button><button data-vtint="red">Red</button></div>
+        <div style="margin:12px 0 4px" class="meta">Film clips <span id="vClipCount"></span></div>
+        <div class="why" style="margin-bottom:6px">Short silent videos (MP4, WebM or MOV). They play in name order, graded black and white with film grain, changing every 8 bars. Number them (01, 02…) to tell a story through the night.</div>
+        <label class="small ghost" style="display:inline-block;cursor:pointer;padding:6px 12px;border:1px solid var(--line);border-radius:10px">Add clips<input type="file" id="vClipFile" accept="video/mp4,video/webm,video/quicktime,.mp4,.m4v,.webm,.mov" multiple style="display:none"></label>
+        <span class="why" id="vClipMsg"></span>
+        <div id="vClips" style="margin-top:6px"></div>
         <label class="meta" for="vAmt" style="display:block;margin-top:10px">Intensity</label>
         <input type="range" id="vAmt" min="0" max="100" step="5" style="padding:0;accent-color:var(--acc)">
         <div style="margin:12px 0 4px" class="meta">Live sound (optional, makes it react to bass and highs)</div>

@@ -58,7 +58,7 @@ test('http: /pulse streams visuals settings and DJ audio levels', async () => {
     const dj = login.headers.get('set-cookie').split(';')[0];
     const set = await (await fetch(`${base}/api/dj/settings`, { method: 'POST', headers: { cookie: dj }, body: JSON.stringify({ visuals: { mode: 'full', style: 'nope', intensity: 3 } }) })).json();
     assert.equal(set.ok, true);
-    assert.deepEqual(app.store.settings.visuals, { mode: 'full', style: 'kaleido', intensity: 1 });
+    assert.deepEqual(app.store.settings.visuals, { mode: 'full', style: 'contour', tint: 'mono', intensity: 1 });
     assert.equal((await fetch(`${base}/api/dj/pulse`, { method: 'POST', body: '{}' })).status, 401);
     await fetch(`${base}/api/dj/pulse`, { method: 'POST', headers: { cookie: dj }, body: JSON.stringify({ bass: 0.8, mid: 0.2, high: 0.1, level: 0.4 }) });
     const res = await fetch(`${base}/pulse`, { signal: ctl.signal });

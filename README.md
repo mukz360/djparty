@@ -141,14 +141,22 @@ Crowd heroes only shows guests who entered a name, and ranks them by votes, requ
 
 **Fair votes:** each phone gets 2 votes and regains one every 5 minutes.
 
-## Trippy visuals on the TV
+## Visuals on the TV
 
-The TV can show music-reactive WebGL visuals, either behind the queue or full screen (with just Now playing and the vote QR code on top). Turn them on in the console's **TV visuals** card and pick a style: Kaleidoscope, Tunnel or Liquid, plus an intensity.
+The TV can show music-reactive visuals, either behind the queue or full screen (with just Now playing and the vote QR code on top). Turn them on in the console's **TV visuals** card. Everything is graded to one restrained colour, with film grain and no rainbow effects.
+
+| Style | What it looks like |
+|---|---|
+| **Film clips** | Your own short videos, played in name order, graded black and white with grain, cross-fading every 8 bars or on a new phrase. See [docs/visuals-clips.md](docs/visuals-clips.md) for where to get clips and ready-made prompts. Shows Contour lines until you add some. |
+| **Contour lines** | A slowly drifting landscape drawn as survey lines, swelling with the bass. |
+| **Fractal** | A slowly morphing fractal edge on black. |
+
+**Colour:** black and white, warm, cold or red. **Intensity** sets how much the beat moves things.
 
 What drives them, best first:
 
-1. **Rekordbox beat grid** via rkbx_link (same setup as the deck info below): pulses land exactly on the beat, the tempo follows your pitch fader, and the colours shift when the phrase changes.
-2. **Live sound**: press *Listen to an audio input* in the console on the Mac (it must be opened at http://127.0.0.1 for the browser to allow the microphone). The Mac's mic hearing the room works fine; bass makes the visuals swell and warp, highs add shimmer, and kicks set the beat when rkbx_link isn't running.
+1. **Rekordbox beat grid** via rkbx_link (same setup as the deck info below): pulses land exactly on the beat, the tempo follows your pitch fader, and the clips change when the phrase changes.
+2. **Live sound**: press *Listen to an audio input* in the console on the Mac (it must be opened at http://127.0.0.1 for the browser to allow the microphone). The Mac's mic hearing the room works fine; bass makes the visuals swell, and kicks set the beat when rkbx_link isn't running.
 3. **Nothing connected**: it free-runs at the playing track's BPM.
 
 Kept TV friendly: it renders below full resolution and drops further if the TV struggles, and there are no strobes or hard flashes (the beat is a smooth swell). Very old TV browsers without WebGL just keep the normal screen.
