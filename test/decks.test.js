@@ -138,3 +138,15 @@ test('bridge history: shows a playing track with no library imported', () => {
   assert.ok(np.track.art.startsWith('/art?id='));
   assert.equal(store.compute().poolSize, 0);
 });
+
+test('bridge history: the live deck card follows the new song', () => {
+  const store = new Store(path.join(tmp(), 'state.json'));
+  store.nowPlayingFromBridge({ title: 'First', artist: 'A' });
+  store.crossfade(); // puts First on deck 1
+  store.d.session.decks[1] = { trackId: store.d.session.nowPlaying.trackId, at: 1 };
+  store.d.session.liveDeck = 1;
+  store.nowPlayingFromBridge({ title: 'Second', artist: 'B' });
+  const c = store.compute();
+  assert.equal(c.decks[0].track.title, 'Second');
+  assert.equal(c.decks[0].live, true);
+});

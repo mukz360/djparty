@@ -751,7 +751,17 @@ export class Store {
     }
     if (!t) return { ok: false, error: 'No track title' };
     if (this.d.session.nowPlaying?.trackId === t.id) return { ok: true, unchanged: true };
-    return this.markPlaying(t.id);
+    const r = this.markPlaying(t.id);
+    // If the deck cards are in use, the live card must follow too, or the TV keeps the old song
+    const ses = this.d.session;
+    if (ses.decks[1] || ses.decks[2]) {
+      const other = ses.liveDeck === 2 ? 1 : 2;
+      const n = ses.decks[other]?.trackId === t.id ? other : ses.liveDeck || 1;
+      ses.decks[n] = { trackId: t.id, at: Date.now() };
+      ses.liveDeck = n;
+      this.changed();
+    }
+    return r;
   }
 
   /** Find a library track for what a deck reports; unknown tracks get a temporary entry so the TV can still show them. */
