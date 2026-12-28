@@ -40,6 +40,11 @@ body{display:flex;flex-direction:column;padding:1.6vw 2vw;background:radial-grad
 .vbar{height:.5vw;border-radius:.3vw;background:var(--acc);margin-top:.3vw}
 .vbar.d{background:#6b4652}
 .qrs{display:flex}
+/* Two codes (Wi-Fi + vote): each label sits under its own code so nothing overlaps */
+#wifiWrap:not(.hidden),#wifiWrap:not(.hidden)+#voteWrap{flex:1;min-width:0;flex-direction:column;align-items:center;text-align:center}
+#wifiWrap:not(.hidden) .qrtext,#wifiWrap:not(.hidden)+#voteWrap .qrtext{margin:.5vw 0 0;max-width:100%;overflow-wrap:anywhere}
+#wifiWrap:not(.hidden) .qr,#wifiWrap:not(.hidden)+#voteWrap .qr{width:7vw;height:7vw}
+#genres .vrow{margin:.25vw 0}
 .qr{background:#fff;border-radius:.6vw;padding:.4vw;width:9vw;height:9vw;flex:none}
 .qr svg{width:100%;height:100%;display:block}
 .qrtext{margin-left:1vw;margin-right:1.6vw;font-size:1.05rem}
@@ -102,7 +107,7 @@ body.recap-on #recapView{display:flex}
   <div class="right">
     <div class="box qrs">
       <div id="wifiWrap" class="qrs hidden"><div class="qr" id="qrWifi"></div><div class="qrtext"><b>1. Join Wi‑Fi</b><span id="wifiName"></span></div></div>
-      <div class="qr" id="qrVote"></div><div class="qrtext"><b id="voteStep">Scan to vote</b><span class="dim" id="voteUrl"></span></div>
+      <div id="voteWrap" class="qrs"><div class="qr" id="qrVote"></div><div class="qrtext"><b id="voteStep">Scan to vote</b><span class="dim" id="voteUrl"></span></div></div>
     </div>
     <div class="box">
       <div class="label">Genre vote</div>
