@@ -505,7 +505,7 @@ export function createApp({ dataDir = DATA, port = PORT, demo = false, osc = fal
       s.enabledGenres = s.enabledGenres.filter((g) => s.genreShortlist.includes(g));
       const v = s.visuals;
       if (!['off', 'background', 'full'].includes(v.mode)) v.mode = 'off';
-      if (!['contour', 'fractal', 'footage'].includes(v.style)) v.style = 'contour';
+      if (!['flight', 'contour', 'fractal', 'footage'].includes(v.style)) v.style = 'contour';
       if (!['mono', 'warm', 'cold', 'red'].includes(v.tint)) v.tint = 'mono';
       v.intensity = Math.max(0, Math.min(1, Number(v.intensity) || 0));
       s.fairPlay.requestCap = Math.max(0, Math.min(50, Math.round(Number(s.fairPlay.requestCap) || 0)));

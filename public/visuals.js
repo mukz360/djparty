@@ -1,5 +1,5 @@
 /* Music-reactive visuals for the TV screen (WebGL, plain ES5 for smart TV browsers).
-   Looks: monochrome film footage (your own clips, graded black and white with grain),
+   Looks: a forward fly-through that changes scene, monochrome film footage (your own clips, graded black and white with grain),
    flowing contour lines, or a slowly morphing fractal. One restrained tint, no rainbow.
    Beat clock: Rekordbox beats via the server when rkbx_link runs, else audio onsets from the
    DJ console, else free-running at the playing track's BPM.
@@ -8,7 +8,7 @@ var Visuals = (function () {
   var FRAG = [
     'precision mediump float;',
     'uniform vec2 uRes, uAR;',
-    'uniform float uT, uKick, uBass, uMid, uHigh, uStyle, uAmt, uMix, uHas, uRot;',
+    'uniform float uT, uKick, uBass, uMid, uHigh, uStyle, uAmt, uMix, uHas, uRot, uFly, uSceneA, uSceneB, uBlend;',
     'uniform vec3 uTint;',
     'uniform sampler2D uA, uB;',
     'float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }',
@@ -18,6 +18,28 @@ var Visuals = (function () {
     'float luma(vec3 c){ return dot(c,vec3(0.299,0.587,0.114)); }',
     // cover-fit a video (aspect ar = w/h) to the screen, like CSS object-fit: cover
     'vec2 cover(vec2 st, float ar){ float s=uRes.x/uRes.y; vec2 p=st-0.5; if(ar>s) p.x*=s/ar; else p.y*=ar/s; return p+0.5; }',
+    // Fly-through: the camera always travels forward. Three places: light field, ridge flyover, long corridor
+    'float flight(vec2 uv, float s){',
+    '  float v=0.0;',
+    '  if(s<0.5){',
+    '    for(int i=0;i<6;i++){ float z=fract(float(i)/6.0-uFly*0.22); vec2 p=uv*(0.6+z*15.0)+float(i)*7.31;',
+    '      vec2 id=floor(p); vec2 f=fract(p)-0.5-(vec2(hash(id+1.3),hash(id+4.7))-0.5)*0.6;',
+    '      v+=step(0.72,hash(id))*smoothstep(0.16,0.0,length(f))*(1.0-z)*smoothstep(0.0,0.12,z)*1.6; }',
+    '  } else if(s<1.5){',
+    '    float fz=fract(uFly*0.9); float base=floor(uFly*0.9);',
+    '    for(int i=0;i<16;i++){ float z=float(i)+1.0-fz; float x=uv.x*z*0.55; float row=base+float(i)+1.0;',
+    '      float h=fbm(vec2(x*1.3,row*0.57)); float y=0.12-(0.95-h*h*1.9*smoothstep(0.1,1.4,abs(x)))/z;',
+    '      if(uv.y<y){ v=smoothstep(0.012,0.0,y-uv.y)*(1.0-float(i)/17.0)*1.2; break; } }',
+    '  } else {',
+    '    vec2 p=uv+0.06*vec2(sin(uFly*0.4),cos(uFly*0.31));',
+    '    float d=max(abs(p.x)*0.62,abs(p.y))+0.001; float z=0.35/d;',
+    '    float g=fract(z*1.6+uFly*1.2); float ring=smoothstep(0.09,0.0,abs(g-0.5));',
+    '    float side=abs(p.x)*0.62>abs(p.y)?p.y/d:p.x*0.62/d;',
+    '    float rail=smoothstep(0.035,0.0,abs(fract(side*2.0)-0.5));',
+    '    v=(ring*0.9+rail*0.35)*smoothstep(0.0,0.45,d);',
+    '  }',
+    '  return v;',
+    '}',
     'void main(){',
     '  vec2 st=gl_FragCoord.xy/uRes;',
     '  vec2 uv=(gl_FragCoord.xy-0.5*uRes)/uRes.y;',
@@ -40,6 +62,9 @@ var Visuals = (function () {
     '    float m=0.0; float r2=0.0;',
     '    for(int i=0;i<72;i++){ z=vec2(z.x*z.x-z.y*z.y,2.0*z.x*z.y)+c; r2=dot(z,z); if(r2>64.0) break; m+=1.0; }',
     '    if(m<71.5){ float sm=m-log2(max(1.0,log2(r2)))+4.0; v=pow(clamp(sm/72.0,0.0,1.0),1.6)*1.25; }',
+    '  } else if(uStyle>2.5){',
+    '    v=flight(uv,uSceneA);',
+    '    if(uBlend>0.0) v=mix(v,flight(uv,uSceneB),uBlend);',
     '  } else {',
     // Footage: two clips cross-faded, graded to black and white with lifted contrast
     '    float a=luma(texture2D(uA,cover(st,uAR.x)).rgb);',
@@ -55,8 +80,9 @@ var Visuals = (function () {
   ].join('\n');
   var VERT = 'attribute vec2 p; void main(){ gl_Position=vec4(p,0.0,1.0); }';
   // Older saved styles map onto the new looks
-  var STYLES = { contour: 0, fractal: 1, footage: 2, kaleido: 0, tunnel: 1, liquid: 0 };
+  var STYLES = { contour: 0, fractal: 1, footage: 2, flight: 3, kaleido: 0, tunnel: 1, liquid: 0 };
   var TINTS = { mono: [0.9, 0.9, 0.88], warm: [1.0, 0.86, 0.68], cold: [0.66, 0.82, 1.0], red: [1.0, 0.33, 0.4] };
+  var SCENE_BEATS = 32; // fly-through moves on every 8 bars, cross-fading over the last 4 beats
   var CLIP_BEATS = 32; // change clip every 8 bars (or on a new phrase from Rekordbox)
   var FADE_SEC = 1.6;
 
@@ -65,7 +91,7 @@ var Visuals = (function () {
   var running = false;
   var P = { bpm: 120, beatAt: null, source: 'tempo', phrase: '', level: null, visuals: { mode: 'off', style: 'contour', tint: 'mono', intensity: 0.6, clipsRev: 0 } };
   var offset = null; // server clock minus ours
-  var t = 0, lastFrame = 0, rot = 0, lastBeatNo = -1;
+  var t = 0, fly = 0, lastFrame = 0, rot = 0, lastBeatNo = -1;
   var lv = { bass: 0, mid: 0, high: 0 };
   var fpsFrames = 0, fpsSince = 0;
   var onMode = null;
@@ -104,7 +130,7 @@ var Visuals = (function () {
     var loc = gl.getAttribLocation(prog, 'p');
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    ['uRes', 'uAR', 'uT', 'uKick', 'uBass', 'uMid', 'uHigh', 'uStyle', 'uAmt', 'uMix', 'uHas', 'uRot', 'uTint', 'uA', 'uB'].forEach(function (n) { U[n] = gl.getUniformLocation(prog, n); });
+    ['uRes', 'uAR', 'uT', 'uKick', 'uBass', 'uMid', 'uHigh', 'uStyle', 'uAmt', 'uMix', 'uHas', 'uRot', 'uFly', 'uSceneA', 'uSceneB', 'uBlend', 'uTint', 'uA', 'uB'].forEach(function (n) { U[n] = gl.getUniformLocation(prog, n); });
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     for (var i = 0; i < 2; i++) slots.push(makeSlot(i));
     gl.uniform1i(U.uA, 0);
@@ -230,6 +256,13 @@ var Visuals = (function () {
     t += dt * (bpm / 120) * (0.5 + 0.4 * lv.bass * amt) * (0.5 + 0.5 * amt);
     rot += dt * 0.006;
     var tint = TINTS[v.tint] || TINTS.mono;
+    fly += dt * (bpm / 120) * (0.6 + 0.8 * amt) * (1 + 0.5 * lv.bass * amt);
+    var bars = Math.max(0, since / period) / SCENE_BEATS;
+    var scene = Math.floor(bars) % 3;
+    gl.uniform1f(U.uFly, fly);
+    gl.uniform1f(U.uSceneA, scene);
+    gl.uniform1f(U.uSceneB, (scene + 1) % 3);
+    gl.uniform1f(U.uBlend, Math.max(0, (bars % 1) * SCENE_BEATS - (SCENE_BEATS - 4)) / 4);
 
     gl.uniform2f(U.uRes, canvas.width, canvas.height);
     gl.uniform2f(U.uAR, slots[0].ar, slots[1].ar);
