@@ -25,11 +25,14 @@ SPOTIFY_RE = re.compile(r"spotify[:/]track[:/]([A-Za-z0-9]{22})")
 
 def open_db():
     try:
-        from pyrekordbox import Rekordbox6Database
+        try:
+            from pyrekordbox import MasterDatabase as Database  # pyrekordbox 0.5+
+        except ImportError:
+            from pyrekordbox import Rekordbox6Database as Database
     except ImportError:
         sys.exit("pyrekordbox is not installed. Run: pip3 install pyrekordbox")
     try:
-        return Rekordbox6Database()
+        return Database()
     except Exception as e:  # key not cached, wrong version, etc.
         sys.exit(f"Could not open the Rekordbox database: {e}\n"
                  "See https://pyrekordbox.readthedocs.io for unlocking master.db")
@@ -127,7 +130,10 @@ def read_library(db):
 def latest_history_track(db):
     """Most recent row in Rekordbox's play history, or None."""
     try:
-        from pyrekordbox.db6 import tables
+        try:
+            from pyrekordbox.masterdb import models as tables  # pyrekordbox 0.5+
+        except ImportError:
+            from pyrekordbox.db6 import tables
         q = db.query(tables.DjmdSongHistory)
         col = getattr(tables.DjmdSongHistory, "created_at", None) or getattr(tables.DjmdSongHistory, "ID")
         row = q.order_by(col.desc()).first()
