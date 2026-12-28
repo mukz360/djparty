@@ -161,6 +161,16 @@ What drives them, best first:
 
 Kept TV friendly: it renders below full resolution and drops further if the TV struggles, and there are no strobes or hard flashes (the beat is a smooth swell). Very old TV browsers without WebGL just keep the normal screen.
 
+## Read both decks off the Rekordbox window (Mac, any version)
+
+No library import, works with Spotify tracks, updates within a few seconds. Not yet tested on a real Mac.
+
+```bash
+swift bridge/screen_reader.swift setup                # once: hover over each deck's title area
+swift bridge/screen_reader.swift watch --token TOKEN  # leave running
+```
+Allow **Screen Recording** for Terminal (System Settings > Privacy & Security), then quit and reopen Terminal. Rekordbox must stay visible in the same place on screen. The FLX4 faders (**Connect DDJ-FLX4** on the DJ page) or **Live now** decide which deck is live. Don't run the history watcher at the same time.
+
 ## Show what's playing with no library import
 
 ```bash

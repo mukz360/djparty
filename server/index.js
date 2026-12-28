@@ -49,16 +49,7 @@ export function createApp({ dataDir = DATA, port = PORT, demo = false, osc = fal
     follower = new DeckFollower({
       onDeck: follow((n, info) => {
         const r = store.deckLoad(n, info);
-        const t = r.ok && store.trackById.get(r.trackId);
-        // A track we have never seen: borrow artwork (and a BPM if missing) from Spotify search when connected
-        if (t && t.source === 'deck' && !t.art && spotify.connected) {
-          spotify.search(`${t.title} ${t.artist}`).then((hits) => {
-            const h = hits && hits[0];
-            if (!h) return;
-            t.art = h.art || null;
-            store.changed();
-          }).catch(() => {});
-        }
+        if (r.ok && r.trackId) fillArt(r.trackId);
       }),
       onMaster: follow((info) => store.masterTrack(info)),
     });
@@ -74,10 +65,12 @@ export function createApp({ dataDir = DATA, port = PORT, demo = false, osc = fal
   // rkbx_link reads the real titles from Rekordbox, so while it is live it wins and MIDI only reports
   const oscFresh = () => deckFeed.lastAt && Date.now() - deckFeed.lastAt < 10000;
   const midiFeed = { lastAt: null, last: null };
+  let screenFeedAt = 0;
   const detector = new DeckDetector({
     holdMs: store.settings.midi.holdSec * 1000,
     onLoad: (n) => {
-      if (!store.settings.midi.enabled || oscFresh()) return;
+      // The screen reader knows the real title, so don't guess from the LOAD button
+      if (!store.settings.midi.enabled || oscFresh() || Date.now() - screenFeedAt < 15000) return;
       const r = store.controllerLoad(n);
       midiFeed.last = r.ok ? `LOAD deck ${n}: ${r.title}` : `LOAD deck ${n}: ${r.error}`;
     },
@@ -133,6 +126,16 @@ export function createApp({ dataDir = DATA, port = PORT, demo = false, osc = fal
     res.writeHead(200, { 'Content-Type': type, 'Content-Length': size, 'Accept-Ranges': 'bytes', 'Cache-Control': 'max-age=3600' });
     fs.createReadStream(full).pipe(res);
   };
+  // A track we have never seen: borrow artwork from Spotify search when connected
+  function fillArt(trackId) {
+    const t = store.trackById.get(trackId);
+    if (!t || t.source !== 'deck' || t.art || !spotify.connected) return;
+    spotify.search(`${t.title} ${t.artist}`).then((hits) => {
+      if (!hits?.[0]?.art) return;
+      t.art = hits[0].art;
+      store.changed();
+    }).catch(() => {});
+  }
   const ART_TYPES = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' };
 
   // ---------- helpers ----------
@@ -673,7 +676,11 @@ export function createApp({ dataDir = DATA, port = PORT, demo = false, osc = fal
     'POST /api/bridge/decks': async (req) => {
       // { decks: [{ n, trackId? , title?, artist?, bpm? }], master?: n }
       const body = await json(req);
-      for (const d of body.decks || []) store.deckLoad(d.n, d.trackId ? { trackId: d.trackId } : d);
+      if (body.source === 'screen') screenFeedAt = Date.now();
+      for (const d of body.decks || []) {
+        const r = store.deckLoad(d.n, d.clear ? null : d.trackId ? { trackId: d.trackId } : d);
+        if (r.ok && r.trackId) fillArt(r.trackId);
+      }
       if (body.master) store.deckLive(body.master);
       return { ok: true };
     },

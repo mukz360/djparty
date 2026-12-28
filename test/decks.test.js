@@ -162,3 +162,18 @@ test('bridge history: encrypted streaming titles are never shown', () => {
   store.nowPlayingFromBridge({ rbId: '6', title: '$A7:v1:zz', spotifyId: 'XYZ' });
   assert.equal(store.compute().nowPlaying.track.title, 'Known Song');
 });
+
+test('http: screen reader loads and clears decks', async () => {
+  const app = createApp({ dataDir: tmp(), port: 0 });
+  await new Promise((r) => app.server.listen(0, '127.0.0.1', r));
+  try {
+    const send = (decks) => fetch(`http://127.0.0.1:${app.server.address().port}/api/bridge/decks`, { method: 'POST', headers: { 'x-bridge-token': app.store.settings.bridgeToken }, body: JSON.stringify({ source: 'screen', decks }) }).then((r) => r.json());
+    await send([{ n: 1, title: 'On Screen', artist: 'Someone' }]);
+    assert.equal(app.store.compute().decks[0].track.title, 'On Screen');
+    await send([]);
+    await send([{ n: 1, clear: true }]);
+    assert.equal(app.store.compute().decks[0].track, null);
+  } finally {
+    app.close();
+  }
+});
