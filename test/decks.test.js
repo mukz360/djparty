@@ -170,6 +170,11 @@ test('http: screen reader loads and clears decks', async () => {
     const send = (decks) => fetch(`http://127.0.0.1:${app.server.address().port}/api/bridge/decks`, { method: 'POST', headers: { 'x-bridge-token': app.store.settings.bridgeToken }, body: JSON.stringify({ source: 'screen', decks }) }).then((r) => r.json());
     await send([{ n: 1, title: 'On Screen', artist: 'Someone' }]);
     assert.equal(app.store.compute().decks[0].track.title, 'On Screen');
+    await send([{ n: 2, title: 'Other Deck', artist: 'B' }]);
+    const login = await fetch(`http://127.0.0.1:${app.server.address().port}/api/dj/login`, { method: 'POST', body: JSON.stringify({ pin: app.store.settings.pin }) });
+    await fetch(`http://127.0.0.1:${app.server.address().port}/api/dj/crossfade`, { method: 'POST', headers: { cookie: login.headers.get('set-cookie').split(';')[0] } });
+    assert.equal(app.store.compute().decks[0].live, true);
+    assert.equal(app.store.compute().decks[1].track.title, 'Other Deck');
     await send([]);
     await send([{ n: 1, clear: true }]);
     assert.equal(app.store.compute().decks[0].track, null);

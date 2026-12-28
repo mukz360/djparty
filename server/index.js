@@ -524,7 +524,13 @@ export function createApp({ dataDir = DATA, port = PORT, demo = false, osc = fal
     'POST /api/dj/start': async () => store.startSet(),
     'POST /api/dj/next': async (req) => store.lockNext((await json(req)).trackId || null),
     'POST /api/dj/playing': async (req) => store.markPlaying((await json(req)).trackId),
-    'POST /api/dj/crossfade': async () => store.crossfade(),
+    'POST /api/dj/crossfade': async () => {
+      // With the screen reader running the deck titles are real: only switch which one is live
+      if (Date.now() - screenFeedAt >= 15000) return store.crossfade();
+      const live = store.d.session.liveDeck === 1 ? 2 : 1;
+      store.deckLive(live);
+      return { ok: true, live };
+    },
     'POST /api/dj/clips': async (req, res, url) => {
       const name = clipName(url.searchParams.get('name'));
       if (!name) return { ok: false, error: 'Use an .mp4, .m4v, .webm or .mov file' };
