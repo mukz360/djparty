@@ -805,7 +805,11 @@ export class Store {
     const t = info === null ? null : this.resolveDeckTrack(info);
     if (info !== null && !t) return { ok: false, error: 'Unknown track' };
     this.d.session.decks[deck] = t ? { trackId: t.id, at: Date.now() } : null;
-    if (t && this.d.session.liveDeck !== deck && this.d.session.nowPlaying?.trackId !== t.id) this.d.session.upNext = t.id;
+    if (t && this.d.session.nowPlaying?.trackId !== t.id) {
+      // A new song on the live deck is what the room hears now, so phones must follow
+      if (this.d.session.liveDeck === deck) this.markPlaying(t.id);
+      else this.d.session.upNext = t.id;
+    }
     this.changed();
     return { ok: true, trackId: t?.id || null };
   }

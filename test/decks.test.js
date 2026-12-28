@@ -175,6 +175,8 @@ test('http: screen reader loads and clears decks', async () => {
     await fetch(`http://127.0.0.1:${app.server.address().port}/api/dj/crossfade`, { method: 'POST', headers: { cookie: login.headers.get('set-cookie').split(';')[0] } });
     assert.equal(app.store.compute().decks[0].live, true);
     assert.equal(app.store.compute().decks[1].track.title, 'Other Deck');
+    await send([{ n: 1, title: 'Loaded While Live', artist: 'C' }]);
+    assert.equal(app.store.compute().nowPlaying.track.title, 'Loaded While Live');
     await send([]);
     await send([{ n: 1, clear: true }]);
     assert.equal(app.store.compute().decks[0].track, null);
