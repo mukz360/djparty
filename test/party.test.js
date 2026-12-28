@@ -135,20 +135,18 @@ test('FLX4 MIDI: LOAD and faders drive the decks', () => {
   try {
     assert.deepEqual(d.handle([0x96, 0x46, 127]), { load: 1 });
     d.handle([0x96, 0x46, 0]); // release is ignored
-    d.handle([0x90, 0x0b, 127]); // play deck 1
-    assert.equal(d.playing[1], true);
+    d.handle([0xb1, 0x13, 0]); // channel 2 fader down
     now = 2500;
-    d.handle([0xb6, 0x1f, 0]); // crossfader hard left
-    d.handle([0xb6, 0x1f, 0]);
+    d.evaluate();
     assert.deepEqual(events, ['load1', 'live1']);
-    // Deck 2 comes in: both audible during the blend, then deck 1 fades out
+    // Deck 2 comes in: both faders up during the blend, then deck 1 comes down
     d.handle([0x96, 0x47, 127]);
-    d.handle([0x91, 0x0b, 127]);
-    d.handle([0xb6, 0x1f, 64]);
+    d.handle([0xb1, 0x13, 127]);
+    d.handle([0xb6, 0x1f, 0]); // crossfader is ignored
     now = 6000;
     d.evaluate();
-    assert.equal(events.includes('live2'), false);
-    d.handle([0xb0, 0x13, 0]); // channel 1 fader down
+    assert.deepEqual(events, ['load1', 'live1', 'load2']);
+    d.handle([0xb0, 0x13, 0]);
     now = 9000;
     d.evaluate();
     assert.deepEqual(events, ['load1', 'live1', 'load2', 'live2']);

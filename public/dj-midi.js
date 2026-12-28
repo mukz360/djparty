@@ -1,4 +1,4 @@
-/* DJ console: read the DDJ-FLX4 over Web MIDI and pass LOAD, PLAY and fader moves to the server.
+/* DJ console: read the DDJ-FLX4 over Web MIDI and pass LOAD and channel fader moves to the server.
    Rekordbox keeps control of the controller; macOS lets more than one app listen to it.
    Web MIDI needs Chrome or Edge, and this page opened on the Mac itself (http://127.0.0.1). */
 var DjMidi = (function () {
@@ -12,12 +12,10 @@ var DjMidi = (function () {
   var settings = { enabled: true };
   var lastMsgAt = 0;
   var lastNames = [];
-  // Only what the server uses: LOAD (0x96), PLAY (0x90/0x91 note 0x0B), channel faders (0xB0/0xB1 CC 0x13), crossfader (0xB6 CC 0x1F)
+  // Only what the server uses: LOAD (0x96) and channel faders (0xB0/0xB1 CC 0x13)
   function wanted(s, d1) {
     if (s === 0x96) return d1 === 0x46 || d1 === 0x47;
-    if (s === 0x90 || s === 0x91) return d1 === 0x0b;
     if (s === 0xb0 || s === 0xb1) return d1 === 0x13;
-    if (s === 0xb6) return d1 === 0x1f;
     return false;
   }
   function flush() {
@@ -68,7 +66,7 @@ var DjMidi = (function () {
     else bits.push('<span class="tag y">No DDJ-FLX4 found</span>' + (names && names.length ? ' MIDI inputs seen: ' + esc(names.join(', ')) : ' Plug it in and switch it on.'));
     if (!settings.enabled) bits.push('Deck detection is off in settings.');
     else if (feed.rkbxWins) bits.push('rkbx_link is live, so it sets the decks; the controller is a backup.');
-    else if (input) bits.push(lastMsgAt ? 'LOAD puts the next pick on that deck; the fader you bring up marks it playing.' : 'Press LOAD or move a fader to test.');
+    else if (input) bits.push(lastMsgAt ? 'LOAD puts the next pick on that deck; the only channel fader up is LIVE. Move both faders once after connecting.' : 'Press LOAD or move a fader to test.');
     if (feed.last) bits.push('Last: ' + esc(feed.last) + '.');
     $('midiStatus').innerHTML = bits.join(' ');
   }

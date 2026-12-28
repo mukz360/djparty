@@ -48,7 +48,7 @@ None of the parts below have run on real accounts or hardware yet. Do this a few
 | ☐ | Quit rkbx_link for this test. FLX4 plugged in, Rekordbox open | | |
 | ☐ | Decks card > **Connect DDJ-FLX4**, allow MIDI | Shows a green tag with the FLX4's name | No name? Note what inputs it lists. Try `python3 bridge/flx4_midi.py --list` |
 | ☐ | Note the Up next song, load it in Rekordbox and press **LOAD** on deck 2 | Deck 2 in the app shows that song, "On the deck" on phones | Note what the status line says after "Last:" |
-| ☐ | Press PLAY on deck 2, bring its fader up, crossfader across, then fade deck 1 down | After 2 seconds deck 2 is LIVE and the song is in Played tonight | Try again without touching CUE. Note which step didn't register |
+| ☐ | Play deck 2, bring its channel fader up, then pull deck 1's channel fader right down | After 2 seconds deck 2 is LIVE and the song is in Played tonight | Try again without touching CUE. Note which step didn't register |
 | ☐ | Confirm Rekordbox still plays and responds normally the whole time | | Stop and report: the app must never get in Rekordbox's way |
 
 ## 5. TV (10 min)

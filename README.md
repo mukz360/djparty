@@ -195,11 +195,11 @@ There are two ways to fill them.
 The console can read the FLX4 directly over MIDI, alongside Rekordbox (macOS lets several apps listen to the same controller):
 
 - **LOAD** on a deck puts the current Up next pick (your locked one, else the crowd's best mixable track) on that deck in the app. Load the track the console suggests and the queue stays honest; it shows *On the deck* on phones and the TV.
-- **PLAY plus the faders** decide which deck the room hears: once one deck alone is playing with its channel fader and crossfader open for 2 seconds, it goes live, which marks its song as played and clears its votes. During a blend, when both are up, nothing changes.
+- **Channel faders** decide which deck is live: once only one fader is up (above a quarter) for 2 seconds, that deck goes live, which marks its song as played and clears its votes. While both are up, nothing changes. The crossfader and PLAY are ignored. Move both faders once after connecting, so the app knows where they are.
 
 Turn it on with **Connect DDJ-FLX4** in the Decks card. That uses Web MIDI, so open the console in Chrome or Edge on the Mac at http://127.0.0.1 (Safari has no Web MIDI). For a headless option run `python3 bridge/flx4_midi.py --token YOUR_TOKEN` (needs `pip3 install mido python-rtmidi`).
 
-Limits: MIDI can't tell which track you picked in the Rekordbox browser, so if you load something other than the suggestion, tap D1 or D2 on it. Play state is a guess from button presses (cue juggling can confuse it), so the faders do most of the work. When rkbx_link is sending data it wins, because it reads the real titles; MIDI then only reports. Message numbers are from the Mixxx FLX4 mapping (LOAD `0x96 0x46/0x47`, PLAY `0x90/0x91 0x0B`, channel faders CC `0x13`, crossfader `0xB6` CC `0x1F`).
+Limits: MIDI can't tell which track you picked in the Rekordbox browser, so if you load something other than the suggestion, tap D1 or D2 on it. When rkbx_link is sending data it wins, because it reads the real titles; MIDI then only reports. Message numbers are from the Mixxx FLX4 mapping (LOAD `0x96 0x46/0x47`, channel faders CC `0x13`).
 
 ### rkbx_link setup
 
@@ -255,7 +255,7 @@ GitHub holds the code. The app itself runs on your Mac, because GitHub Pages onl
 server/index.js     HTTP server, routes, live updates (Server-Sent Events), QR codes
 server/state.js     settings, library, pool rules, votes, genre vote, chat, the set, fair play, reactions, recap
 server/engine.js    Camelot keys, tempo curve, ranking, bridge tracks, mix hints (pure, tested)
-server/midi.js      DDJ-FLX4 MIDI: LOAD, PLAY and faders to deck state
+server/midi.js      DDJ-FLX4 MIDI: LOAD and channel faders to deck state
 server/library.js   Rekordbox XML parsing, Spotify/Rekordbox matching, genres
 server/spotify.js   Spotify PKCE login, playlists, search; GetSongBPM lookup
 server/demo.js      invented sample library for npm run demo

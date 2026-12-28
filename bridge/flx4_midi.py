@@ -2,7 +2,7 @@
 """
 DDJ-FLX4 deck detection for Crowd DJ, for when the DJ console is not open in Chrome or Edge.
 Listens to the controller's MIDI output alongside Rekordbox (macOS lets several apps read it)
-and forwards LOAD, PLAY and fader moves to the app, which works out what is on each deck.
+and forwards LOAD and channel fader moves to the app, which works out what is on each deck.
 
   pip3 install mido python-rtmidi
   python3 bridge/flx4_midi.py --list                 # show MIDI inputs
@@ -19,9 +19,7 @@ import urllib.request
 
 WANTED = {
     0x96: {0x46, 0x47},  # LOAD deck 1 / 2
-    0x90: {0x0B}, 0x91: {0x0B},  # PLAY/PAUSE deck 1 / 2
     0xB0: {0x13}, 0xB1: {0x13},  # channel faders (MSB)
-    0xB6: {0x1F},  # crossfader (MSB)
 }
 
 
