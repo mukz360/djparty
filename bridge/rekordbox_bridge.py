@@ -143,6 +143,24 @@ def latest_history_track(db):
         return None
 
 
+def cmd_history(args):
+    """Print the last few history rows as stored, to diagnose missing or garbled titles."""
+    db = open_db()
+    try:
+        from pyrekordbox.masterdb import models as tables
+    except ImportError:
+        from pyrekordbox.db6 import tables
+    rows = db.query(tables.DjmdSongHistory).order_by(tables.DjmdSongHistory.created_at.desc()).limit(8).all()
+    print(f"{len(rows)} most recent history rows, newest first:")
+    for r in rows:
+        c = r.Content
+        if c is None:
+            print(f"  {r.created_at}  (no track attached)")
+            continue
+        print(f"  {r.created_at}  title={first(c, 'Title')!r}  artist={first(c, 'ArtistName')!r}")
+        print(f"      from={str(first(c, 'FolderPath') or '')[:60]!r}  service={first(c, 'ServiceID')}")
+
+
 def post(base, token, path, payload):
     req = urllib.request.Request(base + path, data=json.dumps(payload).encode(), method="POST",
                                  headers={"Content-Type": "application/json", "x-bridge-token": token})
@@ -199,14 +217,14 @@ def cmd_watch(args):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("command", choices=["report", "push", "watch"])
+    ap.add_argument("command", choices=["report", "push", "watch", "history"])
     ap.add_argument("--url", default="http://127.0.0.1:3000")
     ap.add_argument("--token", default="")
     ap.add_argument("--every", type=float, default=5)
     args = ap.parse_args()
-    if args.command != "report" and not args.token:
+    if args.command not in ("report", "history") and not args.token:
         sys.exit("Add --token (shown when you run npm start)")
-    {"report": cmd_report, "push": cmd_push, "watch": cmd_watch}[args.command](args)
+    {"report": cmd_report, "push": cmd_push, "watch": cmd_watch, "history": cmd_history}[args.command](args)
 
 
 if __name__ == "__main__":
