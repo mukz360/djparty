@@ -150,3 +150,15 @@ test('bridge history: the live deck card follows the new song', () => {
   assert.equal(c.decks[0].track.title, 'Second');
   assert.equal(c.decks[0].live, true);
 });
+
+test('bridge history: encrypted streaming titles are never shown', () => {
+  const store = new Store(path.join(tmp(), 'state.json'));
+  store.nowPlayingFromBridge({ rbId: '5', title: '$A7:v1:abc==:def=', artist: '$A7:v1:ghi==', bpm: 122, key: '2A' });
+  const np = store.compute().nowPlaying.track;
+  assert.equal(np.title, 'Streaming track');
+  assert.equal(np.artist, '');
+  assert.equal(np.bpm, 122);
+  store.importSpotify({ tracks: [{ id: 'sp:XYZ', source: 'spotify', spotifyId: 'XYZ', title: 'Known Song', artist: 'Known', bpm: null, key: null }], playlists: [] });
+  store.nowPlayingFromBridge({ rbId: '6', title: '$A7:v1:zz', spotifyId: 'XYZ' });
+  assert.equal(store.compute().nowPlaying.track.title, 'Known Song');
+});

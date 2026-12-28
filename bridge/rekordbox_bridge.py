@@ -206,8 +206,10 @@ def cmd_watch(args):
             t = track_from_content(c)
             res = post(args.url, args.token, "/api/bridge/now-playing",
                        {"rbId": str(c.ID), "title": t["title"], "artist": t["artist"],
-                        "bpm": t["bpm"], "key": t["key"], "artPath": t["artPath"]})
-            print(f"Now playing: {first(c, 'Title')} -> {res}")
+                        "bpm": t["bpm"], "key": t["key"], "artPath": t["artPath"],
+                        "spotifyId": t["spotifyId"]})
+            shown = "(title is encrypted)" if t["title"].startswith("$A7:") else t["title"]
+            print(f"Now playing: {shown} -> {res}")
         try:
             db.close()
         except Exception:

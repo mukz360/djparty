@@ -737,8 +737,24 @@ export class Store {
   }
 
   /** Try to resolve now playing from the bridge, by Rekordbox id or artist and title. */
-  nowPlayingFromBridge({ rbId, title, artist, bpm, key, artPath }) {
-    let t = rbId ? this.trackById.get(`rb:${rbId}`) : null;
+  nowPlayingFromBridge({ rbId, title, artist, bpm, key, artPath, spotifyId }) {
+    let t = spotifyId ? this.trackById.get(`sp:${spotifyId}`) : null;
+    // Rekordbox stores some streaming titles encrypted ("$A7:..."): never show that text
+    const hidden = (v) => /^\$A7:/.test(String(v || ''));
+    if (hidden(title) || hidden(artist)) {
+      title = 'Streaming track';
+      artist = '';
+      if (!t && rbId) {
+        const id = `deck:rb${rbId}`;
+        t = this.trackById.get(id);
+        if (!t) {
+          t = { id, source: 'deck', title, artist, bpm: bpm || null, key: key || null, genre: '' };
+          this.d.library.tracks.push(t);
+          this.trackById.set(id, t);
+        }
+      }
+    }
+    if (!t && rbId) t = this.trackById.get(`rb:${rbId}`);
     if (!t && title) {
       const lt = String(title).toLowerCase();
       const la = String(artist || '').toLowerCase();
