@@ -178,8 +178,11 @@ def cmd_watch(args):
         c = latest_history_track(db)
         if c is not None and c.ID != last:
             last = c.ID
+            share_dir(db)  # so artwork can be found
+            t = track_from_content(c)
             res = post(args.url, args.token, "/api/bridge/now-playing",
-                       {"rbId": str(c.ID), "title": first(c, "Title"), "artist": first(c, "ArtistName")})
+                       {"rbId": str(c.ID), "title": t["title"], "artist": t["artist"],
+                        "bpm": t["bpm"], "key": t["key"], "artPath": t["artPath"]})
             print(f"Now playing: {first(c, 'Title')} -> {res}")
         try:
             db.close()

@@ -127,3 +127,14 @@ test('decks: one tap crossfade flips decks and loads the next pick', () => {
   assert.ok(d1 && d1.trackId !== first.id && d1.trackId !== d2.trackId);
   assert.equal(store.compute().decks[0].live, false);
 });
+
+test('bridge history: shows a playing track with no library imported', () => {
+  const store = new Store(path.join(tmp(), 'state.json'));
+  const r = store.nowPlayingFromBridge({ rbId: '9', title: 'Real Song', artist: 'Real Artist', bpm: 126, key: '8A', artPath: '/tmp/a.jpg' });
+  assert.equal(r.ok, true);
+  const np = store.compute().nowPlaying;
+  assert.equal(np.track.title, 'Real Song');
+  assert.equal(np.track.bpm, 126);
+  assert.ok(np.track.art.startsWith('/art?id='));
+  assert.equal(store.compute().poolSize, 0);
+});

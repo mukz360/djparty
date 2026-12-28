@@ -161,6 +161,14 @@ What drives them, best first:
 
 Kept TV friendly: it renders below full resolution and drops further if the TV struggles, and there are no strobes or hard flashes (the beat is a smooth swell). Very old TV browsers without WebGL just keep the normal screen.
 
+## Show what's playing with no library import
+
+```bash
+pip3 install pyrekordbox
+python3 bridge/rekordbox_bridge.py watch --token TOKEN   # TOKEN is printed by npm start
+```
+This reads Rekordbox's play history and shows each new entry as Now playing. Expect a delay, because Rekordbox adds a song to history only after it has played for a while. It does not show what is loaded but not yet played. Not yet tested against a real Rekordbox library.
+
 ## Showing what is on the decks (with artwork)
 
 The TV shows two cards across the top: Deck 1 and Deck 2, each with artwork, title, artist, BPM and key. The deck on air gets a red LIVE badge; the other shows NEXT. Until any deck data arrives the same two cards show Now playing and Up next instead.

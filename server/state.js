@@ -737,14 +737,19 @@ export class Store {
   }
 
   /** Try to resolve now playing from the bridge, by Rekordbox id or artist and title. */
-  nowPlayingFromBridge({ rbId, title, artist }) {
+  nowPlayingFromBridge({ rbId, title, artist, bpm, key, artPath }) {
     let t = rbId ? this.trackById.get(`rb:${rbId}`) : null;
     if (!t && title) {
       const lt = String(title).toLowerCase();
       const la = String(artist || '').toLowerCase();
       t = this.d.library.tracks.find((x) => x.title.toLowerCase() === lt && (!la || x.artist.toLowerCase().includes(la)));
     }
-    if (!t) return { ok: false, error: 'Track not in library' };
+    // No library needed: show what Rekordbox reports as a temporary track
+    if (!t && title) {
+      t = this.resolveDeckTrack({ title, artist, bpm });
+      if (t && t.source === 'deck') Object.assign(t, { bpm: bpm || t.bpm, key: key || t.key, artPath: artPath || t.artPath });
+    }
+    if (!t) return { ok: false, error: 'No track title' };
     if (this.d.session.nowPlaying?.trackId === t.id) return { ok: true, unchanged: true };
     return this.markPlaying(t.id);
   }
